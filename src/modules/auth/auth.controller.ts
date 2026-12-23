@@ -4,15 +4,22 @@ import { signinWithGoogle } from "./auth.service.ts";
 
 export async function signin(req: Request, res: Response) {
   try {
-    const tokenPayload = await signinWithGoogle(req.body.idToken);
+    const result = await signinWithGoogle(req.body.idToken);
 
-    console.log("checking token payload", tokenPayload);
+    res.cookie("token", result.accessToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 900000,
+    });
 
     res.json({
       success: true,
+      data: { refreshToken: result.refreshToken },
       message: "Authorization successful",
     });
   } catch (error) {
+    console.log("checking error", error);
+    
     res.json({
       success: false,
       message: "Authorization failed",
