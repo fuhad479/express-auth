@@ -1,28 +1,51 @@
 import type { Request, Response } from "express";
 
-import { signinWithGoogle } from "./auth.service.ts";
+import {
+  signinWithEmailAndPassword,
+  signinWithGoogle,
+  signupWithEmailAndPassword,
+} from "./auth.service.ts";
 
-export async function signin(req: Request, res: Response) {
-  try {
-    const result = await signinWithGoogle(req.body.idToken);
+// Express 5 forwards rejected async handlers to the error middleware.
+function setAccessCookie(res: Response, accessToken: string) {
+  res.cookie("token", accessToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 15 * 60 * 1000,
+  });
+}
 
-    res.cookie("token", result.accessToken, {
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 900000,
-    });
+export async function signinGoogle(req: Request, res: Response) {
+  const result = await signinWithGoogle(req.body.idToken);
 
-    res.json({
-      success: true,
-      data: { refreshToken: result.refreshToken },
-      message: "Authorization successful",
-    });
-  } catch (error) {
-    console.log("checking error", error);
-    
-    res.json({
-      success: false,
-      message: "Authorization failed",
-    });
-  }
+  setAccessCookie(res, result.accessToken);
+
+  res.json({
+    success: true,
+    message: "Authorization successful",
+    data: { user: result.user, refreshToken: result.refreshToken },
+  });
+}
+
+export async function signin(_req: Request, res: Response) {
+  const result = await signinWithEmailAndPassword(res.locals.validated);
+
+  setAccessCookie(res, result.accessToken);
+
+  res.json({
+    success: true,
+    message: "Authorization successful",
+    data: { user: result.user, refreshToken: result.refreshToken },
+  });
+}
+
+export async function signup(_req: Request, res: Response) {
+  const user = await signupWithEmailAndPassword(res.locals.validated);
+
+  res.status(201).json({
+    success: true,
+    message: "User registration successful",
+    data: user,
+  });
 }
